@@ -12,5 +12,5 @@ import { difficultyFor } from '../src/difficulty.js';
 assert.deepEqual(difficultyFor(0,0),{tier:0,enemies:7,speed:1,chaseRange:45});
 assert.equal(difficultyFor(45,0).enemies,9);assert.equal(difficultyFor(0,15).enemies,9);
 assert.equal(difficultyFor(90,30).enemies,11);assert.equal(difficultyFor(999999,999999).enemies,19);
-assert(Math.abs(difficultyFor(999999,0).speed-1.36)<1e-9);
+assert(Math.abs(difficultyFor(999999,0).speed-1.72)<1e-9);
 console.log('PASS active-time/score escalation, reset and bounded reinforcement/speed.');

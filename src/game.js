@@ -1,3 +1,4 @@
+import { flowTheme } from './themeFlow.js';
 import { difficultyFor } from './difficulty.js';
 import './standalone.css';
 import { mobileControls, movementAxes } from './input.js';
@@ -386,21 +387,12 @@ import { mobileControls, movementAxes } from './input.js';
       }
     ];
 
-    // First access check: choose a random theme on initial access or first visit
-    const isFirstAccess = !localStorage.getItem("cyber_shooter_visited") || !sessionStorage.getItem("cyber_shooter_session");
-    let currentTheme;
-
-    if (isFirstAccess) {
-      const randomIndex = Math.floor(Math.random() * COLOR_THEMES.length);
-      currentTheme = COLOR_THEMES[randomIndex];
-      localStorage.setItem("cyber_shooter_theme", currentTheme.id);
-      localStorage.setItem("cyber_shooter_visited", "true");
-      sessionStorage.setItem("cyber_shooter_session", "true");
-    } else {
-      const savedThemeId = localStorage.getItem("cyber_shooter_theme");
-      const foundTheme = COLOR_THEMES.find(t => t.id === savedThemeId);
-      currentTheme = foundTheme || COLOR_THEMES[Math.floor(Math.random() * COLOR_THEMES.length)];
-    }
+    const savedThemeId = localStorage.getItem('cyber_shooter_theme');
+    let selectedThemeId = savedThemeId === 'flow' || COLOR_THEMES.some(t=>t.id===savedThemeId) ? savedThemeId : 'flow';
+    let currentTheme = selectedThemeId === 'flow' ? flowTheme(COLOR_THEMES,0) : COLOR_THEMES.find(t=>t.id===selectedThemeId);
+    let lastThemeUpdate = -1;
+    let themeFlowTime = 0;
+    let roundId = '';
 
     // Material references for real-time dynamic recoloring
     let wallMaterial = null;
@@ -543,12 +535,16 @@ import { mobileControls, movementAxes } from './input.js';
     }
 
     function changeColorTheme(themeId) {
-      const theme = COLOR_THEMES.find(t => t.id === themeId);
+      const theme = themeId === 'flow' ? flowTheme(COLOR_THEMES, themeFlowTime) : COLOR_THEMES.find(t=>t.id===themeId);
       if (!theme) return;
-      
+      selectedThemeId = themeId;
+      localStorage.setItem('cyber_shooter_theme',themeId);
+      paintColorTheme(theme);
+      updateControlUI();renderThemeButtons();addLog(`SYSTEM_COLORWAY_UPDATED: ${theme.name}`);
+    }
+
+    function paintColorTheme(theme) {
       currentTheme = theme;
-      localStorage.setItem("cyber_shooter_theme", themeId);
-      
       // 1. Update CSS Custom variables
       applyCSSThemeVariables(theme);
 
@@ -663,29 +659,22 @@ import { mobileControls, movementAxes } from './input.js';
         });
       });
 
-      // Update control buttons selection class
-      updateControlUI();
-      
-      // Rerender buttons to update selected class styling
-    renderThemeButtons();
-
-      addLog(`SYSTEM_COLORWAY_UPDATED: ${theme.name}`);
     }
 
     function renderThemeButtons() {
       if (!themeButtonsContainer) return;
       themeButtonsContainer.innerHTML = "";
-      COLOR_THEMES.forEach(t => {
+      [{id:'flow',name:'SPECTRUM_FLOW',color:'#b8a4fa',bgClass:'bg-violet-500/20 border-violet-300 text-violet-200'},...COLOR_THEMES].forEach(t => {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.title = t.name;
         
-        const isActive = t.id === currentTheme.id;
+        const isActive = t.id === selectedThemeId;
         const colorClasses = isActive 
           ? `${t.bgClass} border-2 border-glow-theme scale-105 shadow-[0_0_12px_rgba(var(--theme-color-rgb),0.3)]` 
           : "bg-slate-950/40 border border-slate-800 text-slate-400 hover:border-slate-600 hover:text-slate-200";
         
-        btn.className = `py-2 rounded-lg font-bold text-[8px] sm:text-[9px] transition-all text-center flex flex-col items-center justify-center gap-1 cursor-pointer ${colorClasses}`;
+        btn.className = `${t.id==='flow'?'col-span-5 ':''}py-2 rounded-lg font-bold text-[8px] sm:text-[9px] transition-all text-center flex flex-col items-center justify-center gap-1 cursor-pointer ${colorClasses}`;
         
         const dot = document.createElement("span");
         dot.className = "w-3 h-3 rounded-full";
@@ -734,12 +723,23 @@ import { mobileControls, movementAxes } from './input.js';
       clearInput(); if (!gameStarted || gameOver) return;
       isLocked = false; controls?.unlock(); updateControlUI();
       startOverlay.classList.remove('hidden');
+      document.getElementById('give-up-btn').classList.remove('hidden');
       startOverlay.querySelector('h1').innerText = 'UPLINK_PAUSED'; initBtn.innerText = 'RESUME PROTOCOL';
     }
     window.addEventListener('blur', pauseGame);
     document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });
     window.addEventListener('message', e => { if(e.source === parent && e.data?.type === 'nexus-hacknslash-pause') pauseGame(); });
 
+    document.getElementById('pause-run-btn')?.addEventListener('click',pauseGame);
+    document.getElementById('give-up-btn')?.addEventListener('click',()=>triggerGameOver('surrender'));
+    window.addEventListener('message',event=>{
+      if(event.source!==parent || event.data?.type!=='nexus-hacknslash-reward' || event.data.roundId!==roundId || !gameOver)return;
+      const {btc,remaining}=event.data;
+      if(!Number.isFinite(btc)||btc<0||!Number.isFinite(remaining)||remaining<0)return;
+      const result=document.getElementById('round-btc-reward');
+      result.textContent=`+${btc.toFixed(8)} BTC credited to Nexus wallet · ${remaining.toFixed(8)} BTC left / 24h`;
+      result.classList.remove('hidden');
+    });
     initBtn.addEventListener("click", () => {
       if (controlMode === 'lock' && usePointerLock && controls) {
         try {
@@ -794,6 +794,10 @@ import { mobileControls, movementAxes } from './input.js';
 
     function startMainGameplay() {
       clearInput();
+      roundId = crypto.randomUUID?.() || Array.from(crypto.getRandomValues(new Uint8Array(16)),value=>value.toString(16).padStart(2,'0')).join('');
+      sendIframeMessage('nexus-hacknslash-round-start',{roundId});
+      document.getElementById('give-up-btn').classList.add('hidden');
+      document.getElementById('round-btc-reward').classList.add('hidden');
       // Setup Initial State
       score = 0;
       health = 100;
@@ -1985,8 +1989,11 @@ import { mobileControls, movementAxes } from './input.js';
     }
 
     // ACCESS CRASH TRIGGER
-    function triggerGameOver() {
+    function triggerGameOver(reason = 'defeat') {
+      if (!gameStarted || gameOver) return;
       clearInput();
+      startOverlay.classList.add('hidden');
+      document.getElementById('give-up-btn').classList.add('hidden');
       gameOver = true;
       isLocked = false;
       controls.unlock();
@@ -2038,7 +2045,7 @@ import { mobileControls, movementAxes } from './input.js';
       addLog("FIREWALL COLLAPSED. SIGNAL BROKEN.");
 
       // Sende Game Over Event an das Parent Window
-      sendIframeMessage('SHOOTER_GAME_OVER', { finalScore: score });
+      sendIframeMessage('SHOOTER_GAME_OVER', { finalScore: score, roundId, reason });
     }
 
     // SPARK / EXPLOSION VISUAL FX
@@ -2206,6 +2213,10 @@ import { mobileControls, movementAxes } from './input.js';
 
       const delta = Math.min(clock.getDelta(), 0.1); // Prevent teleport glitches on background sleep
       const totalTime = clock.getElapsedTime();
+      themeFlowTime = totalTime;
+      if(selectedThemeId==='flow' && totalTime-lastThemeUpdate>=.15){
+        lastThemeUpdate=totalTime;paintColorTheme(flowTheme(COLOR_THEMES,totalTime));
+      }
 
       // Scroll the cyber grid pattern on the ground
       if (gridTexture) {
@@ -2258,7 +2269,7 @@ import { mobileControls, movementAxes } from './input.js';
 
                 synth.playExplosion();
                 addLog(`GEOMETRIC CORE DESTRUCTED [${shape.shapeType.toUpperCase()}] +2 PTS`);
-                sendIframeMessage('SHOOTER_SCORE_UPDATE', { score: score });
+                sendIframeMessage('SHOOTER_SCORE_UPDATE', { score, roundId });
 
                 // Respawn!
                 spawnSingleRollingShape(hitId, shape.shapeType);
@@ -2285,7 +2296,7 @@ import { mobileControls, movementAxes } from './input.js';
                 }
 
                 // Sende Score Update Event an das Parent Window
-                sendIframeMessage('SHOOTER_SCORE_UPDATE', { score: score });
+                sendIframeMessage('SHOOTER_SCORE_UPDATE', { score, roundId });
 
                 // Respawn new rogue node
                 spawnEnemyNode(hitId);
@@ -2376,8 +2387,8 @@ import { mobileControls, movementAxes } from './input.js';
       rollingShapes.forEach(shape => {
         // Only move if game is active
         if (isLocked && !gameOver) {
-          shape.mesh.position.x += shape.vx * delta;
-          shape.mesh.position.z += shape.vz * delta;
+          shape.mesh.position.x += shape.vx * difficulty.speed * delta;
+          shape.mesh.position.z += shape.vz * difficulty.speed * delta;
 
           // Bounce off boundary walls (wallDist = 125, let's keep margin at 120)
           const limit = 120;
@@ -2410,8 +2421,8 @@ import { mobileControls, movementAxes } from './input.js';
               shape.vx = -shape.vx;
               shape.vz = -shape.vz;
               // Push it out slightly to prevent getting stuck
-              shape.mesh.position.x += shape.vx * delta * 1.5;
-              shape.mesh.position.z += shape.vz * delta * 1.5;
+              shape.mesh.position.x += shape.vx * difficulty.speed * delta * 1.5;
+              shape.mesh.position.z += shape.vz * difficulty.speed * delta * 1.5;
               break;
             }
           }
@@ -2429,7 +2440,7 @@ import { mobileControls, movementAxes } from './input.js';
           
           // Rotation axis perpendicular to movement: (-dz, 0, dx)
           const rotAxis = new THREE.Vector3(-dz, 0, dx).normalize();
-          const angle = (speedVal * delta) / shape.radius;
+          const angle = (speedVal * difficulty.speed * delta) / shape.radius;
           shape.mesh.rotateOnWorldAxis(rotAxis, angle);
         }
 
