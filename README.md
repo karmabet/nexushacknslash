@@ -41,6 +41,6 @@ The run starts with 7 enemies. Every 45 active seconds or 15 score points raises
 
 ### Integrated NexusHacker rounds (2026-12-01)
 
-The embedded game announces a unique round ID at start, includes it with score updates, and reports one final result on defeat or **Menu > End Run / Give Up**. NexusHacker validates the iframe origin/window and matching round score, owns the rolling reward budget and wallet credit, then acknowledges the exact payout for the game-over panel. Standalone play does not award a separate wallet. Existing terminal-code milestones remain available.
+The embedded game announces a unique round ID at start, includes it with score updates, and reports one final result on defeat or **Menu > End Run / Give Up**. NexusHacker validates the iframe origin/window and matching round score, owns the rolling reward budget and wallet credit, then acknowledges the exact payout for the game-over panel. Standalone play does not award a separate wallet. The game-over panel shows direct round rewards; terminal codes are no longer displayed.
 
 Threat tiers use current round score or active play time, capped at tier6: 7-19 enemies, pursuit/rolling speed up to1.72x. Lifetime high scores do not make a new run harder. **Spectrum Flow** is the default for profiles without a saved color choice: smooth25-second palette transitions,250 seconds for all ten colors. Saved static choices are retained; Flow can be selected in Colorways. Web bundles only; desktop installers are built separately.

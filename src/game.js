@@ -214,7 +214,6 @@ import { mobileControls, movementAxes } from './input.js';
     let rollingShapes = [];
     let projectiles = [];
     let particles = [];
-    let blinkingLeds = [];
     let keys = {};
     let weaponGroup = null;
     let lastShotTime = 0;
@@ -775,23 +774,6 @@ import { mobileControls, movementAxes } from './input.js';
       startMainGameplay();
     });
 
-    const copyCodeBtn = document.getElementById("copy-code-btn");
-    if (copyCodeBtn) {
-      copyCodeBtn.addEventListener("click", () => {
-        const codeValueEl = document.getElementById("gameover-code-value");
-        if (codeValueEl) {
-          const textToCopy = codeValueEl.innerText;
-          navigator.clipboard.writeText(textToCopy).then(() => {
-            copyCodeBtn.innerText = "COPIED";
-            setTimeout(() => { copyCodeBtn.innerText = "COPY"; }, 2000);
-          }).catch(() => {
-            copyCodeBtn.innerText = "COPIED";
-            setTimeout(() => { copyCodeBtn.innerText = "COPY"; }, 2000);
-          });
-        }
-      });
-    }
-
     function startMainGameplay() {
       clearInput();
       roundId = crypto.randomUUID?.() || Array.from(crypto.getRandomValues(new Uint8Array(16)),value=>value.toString(16).padStart(2,'0')).join('');
@@ -1139,8 +1121,7 @@ import { mobileControls, movementAxes } from './input.js';
       wallW_mesh.rotation.y = Math.PI / 2;
       scene.add(wallW_mesh);
 
-      // Generate Data Towers with Blinking server indicator lights
-      const colorsList = [0x00ffcc, 0xff0055, 0x00ff33, 0xffcc00];
+      // Data towers keep the theme-colored matrix surface without decorative LEDs.
       const minDistance = 15;
 
       function createDataTower(x, z, customH = null) {
@@ -1174,41 +1155,7 @@ import { mobileControls, movementAxes } from './input.js';
           maxZ: z + d / 2
         });
 
-        // Add Blinking Server LEDs
-        const ledCount = 3 + Math.floor(Math.random() * 6);
-        const ledGeom = new THREE.BoxGeometry(0.12, 0.12, 0.12);
 
-        for (let l = 0; l < ledCount; l++) {
-          const ledColor = colorsList[Math.floor(Math.random() * colorsList.length)];
-          const ledMat = new THREE.MeshStandardMaterial({
-            color: ledColor,
-            emissive: ledColor,
-            emissiveIntensity: 2.5,
-            roughness: 0.05,
-            metalness: 0.9
-          });
-          const ledMesh = new THREE.Mesh(ledGeom, ledMat);
-
-          const checkSide = Math.random() > 0.5;
-          const ledY = Math.random() * (h - 2) + 1;
-
-          if (checkSide) {
-            const xSide = w / 2 + 0.06;
-            const zNoise = (Math.random() - 0.5) * (d - 1);
-            ledMesh.position.set(x + (Math.random() > 0.5 ? xSide : -xSide), groundY + ledY, z + zNoise);
-          } else {
-            const zSide = d / 2 + 0.06;
-            const xNoise = (Math.random() - 0.5) * (w - 1);
-            ledMesh.position.set(x + xNoise, groundY + ledY, z + (Math.random() > 0.5 ? zSide : -zSide));
-          }
-          scene.add(ledMesh);
-
-          blinkingLeds.push({
-            mesh: ledMesh,
-            blinkSpeed: 1.5 + Math.random() * 4,
-            phase: Math.random() * Math.PI * 2
-          });
-        }
       }
 
       // Inner Grid Towers
@@ -2022,25 +1969,6 @@ import { mobileControls, movementAxes } from './input.js';
       }
       document.getElementById("final-highscore").innerText = highScore;
 
-      // Check score thresholds for terminal codes
-      const codeContainer = document.getElementById("gameover-code-container");
-      const codeValue = document.getElementById("gameover-code-value");
-      if (codeContainer && codeValue) {
-        if (score >= 250) {
-          codeValue.innerText = "hacknslash-93652";
-          codeContainer.classList.remove("hidden");
-        } else if (score >= 100) {
-          codeValue.innerText = "hacknslash-48201";
-          codeContainer.classList.remove("hidden");
-        } else if (score >= 25) {
-          codeValue.innerText = "hacknslash-71935";
-          codeContainer.classList.remove("hidden");
-        } else {
-          codeContainer.classList.add("hidden");
-        }
-        lucide.createIcons();
-      }
-
       synth.playGameOver();
       addLog("FIREWALL COLLAPSED. SIGNAL BROKEN.");
 
@@ -2228,14 +2156,6 @@ import { mobileControls, movementAxes } from './input.js';
       if (weaponTexture) {
         weaponTexture.offset.y -= delta * 0.6;
       }
-
-      // Blinking Indicator LEDs
-      blinkingLeds.forEach(led => {
-        const val = Math.sin(totalTime * led.blinkSpeed + led.phase);
-        if (led.mesh.material) {
-          led.mesh.material.emissiveIntensity = val > 0.35 ? 3.2 : 0.1;
-        }
-      });
 
       // Flying laser bullets update
       for (let b = projectiles.length - 1; b >= 0; b--) {
