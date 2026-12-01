@@ -37,3 +37,10 @@ The game scripts, icons, styles, and fonts are bundled or served from local proj
 ## Difficulty
 
 The run starts with 7 enemies. Every 45 active seconds or 15 score points raises the threat tier (whichever is higher), adding two enemies per tier up to 19. Reinforcements enter at most once per three active seconds; speed and pursuit range rise moderately. Pauses do not advance difficulty. The HUD shows actual hostiles and the target count.
+
+
+### Integrated NexusHacker rounds (2026-12-01)
+
+The embedded game announces a unique round ID at start, includes it with score updates, and reports one final result on defeat or **Menu > End Run / Give Up**. NexusHacker validates the iframe origin/window and matching round score, owns the rolling reward budget and wallet credit, then acknowledges the exact payout for the game-over panel. Standalone play does not award a separate wallet. Existing terminal-code milestones remain available.
+
+Threat tiers use current round score or active play time, capped at tier6: 7-19 enemies, pursuit/rolling speed up to1.72x. Lifetime high scores do not make a new run harder. **Spectrum Flow** is the default for profiles without a saved color choice: smooth25-second palette transitions,250 seconds for all ten colors. Saved static choices are retained; Flow can be selected in Colorways. Web bundles only; desktop installers are built separately.
